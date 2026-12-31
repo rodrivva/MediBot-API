@@ -21,19 +21,25 @@ ORIGIN_SECRET="$(openssl rand -hex 32)"
 echo "Guarda este MEDIBOT_ORIGIN_SECRET para Cloudflare:"
 echo "$ORIGIN_SECRET"
 
-# 3. Crear Resource Group y Container Apps Environment
+# 3. Crear Resource Group y Container Apps Environment (--logs-destination none evita el error en entornos express y ahorra costes de Log Analytics)
 az group create --name "$RG" --location "$LOC"
 az containerapp env create \
   --name "$ENV_NAME" \
   --resource-group "$RG" \
-  --location "$LOC"
+  --location "$LOC" \
+  --logs-destination none
 
 # 4. Crear la Container App (Consumption: escala a 0 y máximo 1 réplica para afinidad H2)
+# Nota: si todavía no has subido tu imagen a Docker Hub, usa temporalmente
+# --image "mcr.microsoft.com/k8se/quickstart:latest" y el primer push de GitHub Actions la sustituirá.
 az containerapp create \
   --name "$APP_NAME" \
   --resource-group "$RG" \
   --environment "$ENV_NAME" \
   --image "docker.io/${DOCKERHUB_USER}/medibot-api:latest" \
+  --registry-server "docker.io" \
+  --registry-username "$DOCKERHUB_USER" \
+  --registry-password "<tu-dockerhub-token>" \
   --target-port 8080 \
   --ingress external \
   --cpu 0.5 \
@@ -53,16 +59,33 @@ az containerapp show \
   --query "properties.configuration.ingress.fqdn" -o tsv
 ```
 
-> **Service Principal para GitHub Actions (`AZURE_CREDENTIALS`)**:
+> **Identidad OIDC sin permisos de Entra ID (compatible con Azure for Students)**:
 > ```bash
-> SUB_ID=$(az account show --query id -o tsv)
-> az ad sp create-for-rbac \
->   --name "github-actions-medibot" \
->   --role contributor \
->   --scopes "/subscriptions/${SUB_ID}/resourceGroups/${RG}" \
->   --sdk-auth
+> RG="rg-medibot"
+> LOC="spaincentral"
+> ID_NAME="id-github-medibot"
+>
+> az identity create --name "$ID_NAME" --resource-group "$RG" --location "$LOC"
+>
+> az identity federated-credential create \
+>   --name "github-master" \
+>   --identity-name "$ID_NAME" \
+>   --resource-group "$RG" \
+>   --issuer "https://token.actions.githubusercontent.com" \
+>   --subject "repo:rodrivva/MediBot-API:ref:refs/heads/master" \
+>   --audiences "api://AzureADTokenExchange"
+>
+> PRINCIPAL_ID=$(az identity show --name "$ID_NAME" --resource-group "$RG" --query principalId -o tsv)
+> az role assignment create \
+>   --assignee-object-id "$PRINCIPAL_ID" \
+>   --assignee-principal-type ServicePrincipal \
+>   --role Contributor \
+>   --resource-group "$RG"
+>
+> echo "AZURE_CLIENT_ID:       $(az identity show --name "$ID_NAME" --resource-group "$RG" --query clientId -o tsv)"
+> echo "AZURE_TENANT_ID:       $(az account show --query tenantId -o tsv)"
+> echo "AZURE_SUBSCRIPTION_ID: $(az account show --query id -o tsv)"
 > ```
-> Copia el JSON completo como secreto `AZURE_CREDENTIALS` en GitHub.
 
 ---
 
@@ -70,9 +93,11 @@ az containerapp show \
 
 | Secreto | Valor |
 | --- | --- |
-| `DOCKERHUB_USERNAME` | Tu usuario de Docker Hub |
+| `DOCKERHUB_USERNAME` | Tu usuario de Docker Hub (`rodrivva`) |
 | `DOCKERHUB_TOKEN` | Access Token de Docker Hub (Read & Write) |
-| `AZURE_CREDENTIALS` | JSON devuelto por `az ad sp create-for-rbac ... --sdk-auth` |
+| `AZURE_CLIENT_ID` | `clientId` de la Managed Identity `id-github-medibot` |
+| `AZURE_TENANT_ID` | `tenantId` de tu suscripción Azure |
+| `AZURE_SUBSCRIPTION_ID` | `id` de tu suscripción Azure |
 | `AZURE_RESOURCE_GROUP` | `rg-medibot` |
 | `AZURE_CONTAINER_APP_NAME` | `medibot-api` |
 
