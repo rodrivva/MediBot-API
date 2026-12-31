@@ -1,4 +1,6 @@
-const API_BASE = "/api/medibot";
+const IS_SUBPATH = window.location.pathname.startsWith("/medibot");
+const API_BASE = IS_SUBPATH ? "/medibot/api/medibot" : "/api/medibot";
+const IS_LOCAL_HOST = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
 const state = {
     estado: null,
@@ -33,6 +35,10 @@ const el = {
     btnReponerTodo: document.getElementById("btn-reponer-todo"),
     btnReset: document.getElementById("btn-reset"),
     btnDispensar: document.getElementById("btn-dispensar"),
+    linkH2Console: document.getElementById("link-h2-console"),
+    linkPortfolio: document.getElementById("link-portfolio"),
+    wakeupBanner: document.getElementById("wakeup-banner"),
+    wakeupMessage: document.getElementById("wakeup-message"),
     toastContainer: document.getElementById("toast-container")
 };
 
@@ -49,7 +55,10 @@ async function apiFetch(path, options = {}) {
     const data = await response.json().catch(() => null);
     if (!response.ok) {
         const message = data?.message || `Error HTTP ${response.status}`;
-        throw new Error(message);
+        const err = new Error(message);
+        err.status = response.status;
+        err.code = data?.status;
+        throw err;
     }
     return data;
 }
@@ -497,10 +506,67 @@ function bindEvents() {
     });
 }
 
+function configureEnvironmentUi() {
+    if (!IS_LOCAL_HOST && el.linkH2Console) {
+        el.linkH2Console.classList.add("hidden");
+    }
+    if (el.linkPortfolio && window.location.hostname.endsWith("rodrigodiazq.com")) {
+        el.linkPortfolio.href = "/";
+    }
+}
+
+function setWakeupBanner(visible, message) {
+    if (!el.wakeupBanner) return;
+    if (message && el.wakeupMessage) {
+        el.wakeupMessage.textContent = message;
+    }
+    el.wakeupBanner.classList.toggle("hidden", !visible);
+}
+
+function isRetryableWakeupError(err) {
+    if (!err) return false;
+    if (err.code === "WAKING_UP") return true;
+    if (err.status === 502 || err.status === 503 || err.status === 504) return true;
+    return err instanceof TypeError;
+}
+
+async function initialLoadWithWakeup() {
+    const maxAttempts = 5;
+    const retryDelayMs = 2500;
+    const slowTimer = setTimeout(() => {
+        setWakeupBanner(
+            true,
+            "Despertando servidor MediBot… Esto puede tardar unos segundos en el primer acceso."
+        );
+    }, 1500);
+
+    try {
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                await refreshAll();
+                return;
+            } catch (err) {
+                if (!isRetryableWakeupError(err) || attempt === maxAttempts) {
+                    throw err;
+                }
+                setWakeupBanner(
+                    true,
+                    `Despertando servidor MediBot (reintento ${attempt}/${maxAttempts - 1})…`
+                );
+                await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+            }
+        }
+    } finally {
+        clearTimeout(slowTimer);
+        setWakeupBanner(false);
+    }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+    configureEnvironmentUi();
     bindEvents();
     try {
-        await refreshAll();
+        await initialLoadWithWakeup();
     } catch (err) {
         showToast(`No se pudo cargar MediBot: ${err.message}`, "error");
     }

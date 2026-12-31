@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MediBot — Panel de Dispensación Farmacéutica</title>
-    <link rel="icon" type="image/png" href="/assets/logo.png">
-    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="icon" type="image/png" href="./assets/logo.png">
+    <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
     <header class="topbar">
         <div class="topbar-inner">
             <div class="brand">
-                <img src="/assets/logo.png" alt="Logo MediBot" class="brand-logo">
+                <img src="./assets/logo.png" alt="Logo MediBot" class="brand-logo">
                 <div>
                     <h1 class="brand-title">MediBot</h1>
                     <p class="brand-subtitle">Dispensación automatizada · H2 por sesión</p>
@@ -29,7 +29,10 @@
                 <button id="btn-reset" class="btn btn-secondary" type="button" title="Crea un MediBot nuevo para esta sesión">
                     Nuevo MediBot
                 </button>
-                <a href="/h2-console" target="_blank" rel="noopener" class="btn btn-ghost" title="Abrir consola web de la base de datos H2">
+                <a id="link-portfolio" href="https://www.rodrigodiazq.com" class="btn btn-ghost" title="Volver al portfolio">
+                    ← Portfolio
+                </a>
+                <a id="link-h2-console" href="/h2-console" target="_blank" rel="noopener" class="btn btn-ghost" title="Abrir consola web de la base de datos H2">
                     Consola H2
                 </a>
             </div>
@@ -37,6 +40,11 @@
     </header>
 
     <main class="container">
+        <div id="wakeup-banner" class="wakeup-banner hidden" role="status" aria-live="polite">
+            <span class="wakeup-spinner" aria-hidden="true"></span>
+            <span id="wakeup-message">Despertando servidor MediBot… Esto puede tardar unos segundos en el primer acceso.</span>
+        </div>
+
         <section class="kpi-grid" aria-label="Resumen de estado">
             <article class="kpi-card">
                 <span class="kpi-label">Stock en máquina</span>
@@ -169,6 +177,6 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="/js/app.js" defer></script>
+    <script src="./js/app.js" defer></script>
 </body>
 </html>

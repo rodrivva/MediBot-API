@@ -4,5 +4,7 @@ out
 .idea
 *.iml
 .git
+.github
 .gitignore
+docs
 HELP.md
