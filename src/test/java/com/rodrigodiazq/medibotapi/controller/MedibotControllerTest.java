@@ -111,6 +111,10 @@ class MedibotControllerTest {
             mockMvc.perform(get("/api/medibot/dispensadores/99").session(session))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
+
+            mockMvc.perform(get("/api/medibot/dispensadores/abc").session(session))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
         } finally {
             farmaciaService.eliminarSesion(session.getId());
         }

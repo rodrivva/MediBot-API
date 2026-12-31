@@ -7,4 +7,5 @@ out
 .github
 .gitignore
 docs
+README*.md
 HELP.md

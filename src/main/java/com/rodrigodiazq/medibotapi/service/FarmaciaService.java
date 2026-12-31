@@ -216,8 +216,11 @@ public class FarmaciaService {
                         enColumna.get(fila).setFila(fila);
                     }
                     medicamentoRepository.saveAll(enColumna);
-                    medicamentoRepository.saveAll(extraidos);
                 }
+            }
+
+            if (!extraidos.isEmpty()) {
+                medicamentoRepository.saveAll(extraidos);
             }
 
             List<MedicamentoResponse> listaDto = extraidos.stream()
