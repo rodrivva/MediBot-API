@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediBot — Panel de Dispensación Farmacéutica</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <img src="/assets/logo.png" alt="Logo MediBot" class="brand-logo">
+                <div>
+                    <h1 class="brand-title">MediBot</h1>
+                    <p class="brand-subtitle">Dispensación automatizada · H2 por sesión</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="session-pill" title="Identificador de tu sesión aislada en H2">
+                    <span class="status-dot"></span>
+                    Sesión <code id="session-badge">...</code>
+                </span>
+                <button id="btn-reponer-todo" class="btn btn-primary" type="button">
+                    Reponer stock
+                </button>
+                <button id="btn-reset" class="btn btn-secondary" type="button" title="Crea un MediBot nuevo para esta sesión">
+                    Nuevo MediBot
+                </button>
+                <a href="/h2-console" target="_blank" rel="noopener" class="btn btn-ghost" title="Abrir consola web de la base de datos H2">
+                    Consola H2
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="kpi-grid" aria-label="Resumen de estado">
+            <article class="kpi-card">
+                <span class="kpi-label">Stock en máquina</span>
+                <div class="kpi-value"><span id="kpi-stock">0</span> <small id="kpi-capacidad">/ 144</small></div>
+                <div class="progress-track">
+                    <div id="kpi-progress" class="progress-fill" style="width: 0%"></div>
+                </div>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-label">Ocupación</span>
+                <div class="kpi-value" id="kpi-ocupacion">0%</div>
+                <span class="kpi-meta">4 dispensadores · matriz 6×6</span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-label">Dispensados en sesión</span>
+                <div class="kpi-value" id="kpi-dispensados">0</div>
+                <span class="kpi-meta">Guardados en historial H2</span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-label">Medicamentos activos</span>
+                <div class="kpi-value" id="kpi-catalogo">0</div>
+                <span class="kpi-meta">Catálogo M01–M40</span>
+            </article>
+        </section>
+
+        <div class="workspace">
+            <aside class="sidebar">
+                <section class="panel">
+                    <div class="panel-header">
+                        <h2>Dispensar medicamento</h2>
+                        <span class="panel-hint">Extracción FIFO (base → cima)</span>
+                    </div>
+
+                    <form id="form-dispensar" class="form" novalidate>
+                        <div class="field">
+                            <label for="input-medicamento">Medicamento</label>
+                            <input
+                                id="input-medicamento"
+                                name="nombre"
+                                type="text"
+                                list="lista-medicamentos"
+                                placeholder="Ej. M05"
+                                autocomplete="off"
+                                required
+                            >
+                            <datalist id="lista-medicamentos"></datalist>
+                            <small class="field-help">Haz clic en cualquier columna del dispensador para rellenarlo.</small>
+                        </div>
+
+                        <div class="field">
+                            <label for="input-fabricante">
+                                Fabricante <span class="optional-tag">opcional</span>
+                            </label>
+                            <input
+                                id="input-fabricante"
+                                name="fabricante"
+                                type="text"
+                                list="lista-fabricantes"
+                                placeholder="Cualquier farmacéutica (ej. F12)"
+                                autocomplete="off"
+                            >
+                            <datalist id="lista-fabricantes"></datalist>
+                        </div>
+
+                        <div class="field">
+                            <label for="input-cantidad">Cantidad</label>
+                            <input
+                                id="input-cantidad"
+                                name="cantidad"
+                                type="number"
+                                min="1"
+                                max="144"
+                                value="1"
+                                required
+                            >
+                        </div>
+
+                        <button id="btn-dispensar" type="submit" class="btn btn-primary btn-full">
+                            Dispensar ahora
+                        </button>
+                    </form>
+
+                    <div id="dispense-result" class="result-box hidden" role="status" aria-live="polite"></div>
+                </section>
+
+                <section class="panel inspector-panel">
+                    <div class="panel-header">
+                        <h2>Inspector de unidad</h2>
+                        <span class="panel-hint">Clic en una celda</span>
+                    </div>
+                    <div id="unit-inspector" class="inspector-empty">
+                        Selecciona cualquier unidad dentro de un dispensador para ver su lote, farmacéutica, indicaciones y si requiere receta.
+                    </div>
+                </section>
+            </aside>
+
+            <section class="main-panel">
+                <div class="tabs-bar" role="tablist" aria-label="Vistas de MediBot">
+                    <button class="tab active" role="tab" data-view="all" aria-selected="true">Todos (1–4)</button>
+                    <button class="tab" role="tab" data-view="1" aria-selected="false">Dispensador 1</button>
+                    <button class="tab" role="tab" data-view="2" aria-selected="false">Dispensador 2</button>
+                    <button class="tab" role="tab" data-view="3" aria-selected="false">Dispensador 3</button>
+                    <button class="tab" role="tab" data-view="4" aria-selected="false">Dispensador 4</button>
+                    <button class="tab tab-history" role="tab" data-view="history" aria-selected="false">
+                        Dispensados <span id="tab-history-count" class="count-pill">0</span>
+                    </button>
+                </div>
+
+                <div id="view-dispensadores" class="dispensers-grid"></div>
+
+                <div id="view-historial" class="history-panel hidden">
+                    <div class="history-toolbar">
+                        <div>
+                            <h3>Historial de medicamentos dispensados</h3>
+                            <p class="history-subtitle">Registro persistido en H2 para tu sesión actual</p>
+                        </div>
+                        <input
+                            id="input-buscar-historial"
+                            type="search"
+                            class="search-input"
+                            placeholder="Filtrar por código, MXX o FXX..."
+                            aria-label="Filtrar historial"
+                        >
+                    </div>
+                    <div id="history-content"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="/js/app.js" defer></script>
+</body>
+</html>

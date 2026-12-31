@@ -1,0 +1,13 @@
+services:
+  medibot-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: medibot-api:latest
+    container_name: medibot-api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      JAVA_OPTS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+    restart: unless-stopped
